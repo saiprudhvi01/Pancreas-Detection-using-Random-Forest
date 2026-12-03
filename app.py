@@ -23,14 +23,26 @@ with open(os.path.join(ML_DIR, 'feature_metadata.json'), 'r') as f:
 pancreas_image_model = None
 pancreas_image_metadata = None
 try:
-    model_path = os.path.join(ML_DIR, 'pancreas_image_model.keras')
     metadata_path = os.path.join(ML_DIR, 'pancreas_image_metadata.json')
-    if os.path.exists(model_path) and os.path.exists(metadata_path):
-        pancreas_image_model = tf.keras.models.load_model(model_path)
+    if os.path.exists(metadata_path):
         with open(metadata_path, 'r') as f:
             pancreas_image_metadata = json.load(f)
-        print("Pancreas image model loaded successfully")
+
+        candidate_paths = []
+        configured_model = pancreas_image_metadata.get('model_path')
+        if configured_model:
+            candidate_paths.append(os.path.join(ML_DIR, configured_model))
+        for fallback_name in ('pancreas_image_model.h5', 'pancreas_image_model.keras'):
+            fallback_path = os.path.join(ML_DIR, fallback_name)
+            if fallback_path not in candidate_paths:
+                candidate_paths.append(fallback_path)
+
+        model_path = next((p for p in candidate_paths if os.path.exists(p)), None)
+        if model_path:
+            pancreas_image_model = tf.keras.models.load_model(model_path, compile=False)
+            print(f"Pancreas image model loaded successfully from {os.path.basename(model_path)}")
 except Exception as e:
+    pancreas_image_metadata = None
     print(f"Could not load pancreas image model: {e}")
 
 # Ordered features

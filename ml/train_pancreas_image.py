@@ -115,7 +115,7 @@ model.summary()
 callbacks = [
     EarlyStopping(monitor='val_loss', patience=3, restore_best_weights=True),
     ModelCheckpoint(
-        os.path.join(MODEL_DIR, 'pancreas_image_model.keras'),
+        os.path.join(MODEL_DIR, 'pancreas_image_model.h5'),
         save_best_only=True,
         monitor='val_accuracy'
     )
@@ -160,13 +160,13 @@ training_metadata = {
     "training_loss": float(train_loss),
     "validation_loss": float(val_loss),
     "training_date": datetime.now().isoformat(),
-    "model_path": "pancreas_image_model.keras"
+    "model_path": "pancreas_image_model.h5"
 }
 
 metadata_path = os.path.join(MODEL_DIR, "pancreas_image_metadata.json")
 with open(metadata_path, "w") as f:
     json.dump(training_metadata, f, indent=2)
 
-print(f"\nModel saved to: {os.path.join(MODEL_DIR, 'pancreas_image_model.keras')}")
+print(f"\nModel saved to: {os.path.join(MODEL_DIR, 'pancreas_image_model.h5')}")
 print(f"Metadata saved to: {metadata_path}")
 print("\nTraining complete!")

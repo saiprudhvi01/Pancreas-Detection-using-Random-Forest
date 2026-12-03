@@ -17,5 +17,5 @@
   "training_loss": 0.17097510397434235,
   "validation_loss": 0.15661591291427612,
   "training_date": "2026-12-03T18:55:39.852257",
-  "model_path": "pancreas_image_model.keras"
+  "model_path": "pancreas_image_model.h5"
 }
