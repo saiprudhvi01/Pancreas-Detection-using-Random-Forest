@@ -4,6 +4,10 @@ import json
 import os
 from datetime import datetime
 import random
+import numpy as np
+from PIL import Image
+import tensorflow as tf
+from tensorflow.keras.preprocessing import image
 
 app = Flask(__name__)
 app.secret_key = 'pancreascare-ai-secret-key-2026'
@@ -14,6 +18,20 @@ ML_DIR = os.path.join(BASE_DIR, 'ml')
 
 with open(os.path.join(ML_DIR, 'feature_metadata.json'), 'r') as f:
     feature_metadata = json.load(f)
+
+# Load pancreas image model if available
+pancreas_image_model = None
+pancreas_image_metadata = None
+try:
+    model_path = os.path.join(ML_DIR, 'pancreas_image_model.keras')
+    metadata_path = os.path.join(ML_DIR, 'pancreas_image_metadata.json')
+    if os.path.exists(model_path) and os.path.exists(metadata_path):
+        pancreas_image_model = tf.keras.models.load_model(model_path)
+        with open(metadata_path, 'r') as f:
+            pancreas_image_metadata = json.load(f)
+        print("Pancreas image model loaded successfully")
+except Exception as e:
+    print(f"Could not load pancreas image model: {e}")
 
 # Ordered features
 ORDERED_FEATURES = [
@@ -235,6 +253,62 @@ def resources():
 @app.route('/profile')
 def profile():
     return render_template('profile.html')
+
+@app.route('/image-detection')
+def image_detection():
+    return render_template('image_detection.html', 
+                         model_available=pancreas_image_model is not None,
+                         metadata=pancreas_image_metadata)
+
+@app.route('/predict-image', methods=['POST'])
+def predict_image():
+    if pancreas_image_model is None:
+        return jsonify({'error': 'Model not available. Please train the model first.'}), 503
+    
+    try:
+        if 'image' not in request.files:
+            return jsonify({'error': 'No image uploaded'}), 400
+        
+        file = request.files['image']
+        if file.filename == '':
+            return jsonify({'error': 'No image selected'}), 400
+        
+        # Load and preprocess image
+        img = Image.open(file.stream)
+        img = img.convert('RGB')
+        img = img.resize((128, 128))
+        img_array = image.img_to_array(img)
+        img_array = np.expand_dims(img_array, axis=0)
+        # The CNN includes a Rescaling(1./255) layer, so pass raw pixel values.
+        
+        # Make prediction
+        prediction = pancreas_image_model.predict(img_array, verbose=0)[0][0]
+        confidence = float(prediction)
+        
+        print(f"Raw prediction: {confidence}")
+        
+        # Determine result based on class labels [negative, positive]
+        # Class 0 (negative) = prediction closer to 0
+        # Class 1 (positive) = prediction closer to 1
+        if confidence > 0.5:
+            result = 'positive'
+            label = 'Positive (Pancreas Abnormality Detected)'
+            probability = confidence
+        else:
+            result = 'negative'
+            label = 'Negative (Normal Pancreas)'
+            probability = 1 - confidence
+        
+        return jsonify({
+            'result': result,
+            'label': label,
+            'confidence': round(probability * 100, 2),
+            'raw_confidence': round(confidence, 4)
+        })
+        
+    except Exception as e:
+        print(f"Prediction error: {e}")
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))

@@ -44,3 +44,4 @@ Thumbs.db
 
 # ML artifacts (optional - uncomment if you want to exclude)
 # ml/
+organized_dataset/

@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="relative overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-24 relative z-10">
+        <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 leading-tight text-white">
+                Pancreas Image <span class="gradient-text">Detection</span>
+            </h1>
+            <p class="mt-4 max-w-2xl text-base md:text-xl text-gray-400 mx-auto leading-relaxed">
+                Upload a medical image to detect potential pancreas abnormalities using our AI-powered model.
+            </p>
+        </div>
+
+        {% if not model_available %}
+        <div class="glass-card p-8 rounded-2xl text-center mb-8 bg-red-500/10 border-red-500/30">
+            <h2 class="text-2xl font-bold text-red-400 mb-4">Model Not Available</h2>
+            <p class="text-gray-300 mb-6">The pancreas image detection model has not been trained yet. Please train the model first.</p>
+            <div class="bg-gray-800/50 rounded-lg p-4 text-left text-sm text-gray-400">
+                <p class="font-semibold text-caramel-400 mb-2">To train the model, run:</p>
+                <code class="bg-gray-900 px-3 py-2 rounded block">python ml/train_pancreas_image.py</code>
+            </div>
+        </div>
+        {% else %}
+        
+        <!-- Upload Section -->
+        <div class="glass-card p-8 rounded-2xl max-w-3xl mx-auto">
+            <div class="mb-8">
+                <label for="imageUpload" class="block text-lg font-semibold text-gray-200 mb-4">
+                    Upload Medical Image
+                </label>
+                <div id="dropZone" class="border-2 border-dashed border-caramel-500/50 rounded-xl p-8 text-center hover:border-caramel-400 transition-all cursor-pointer bg-gray-800/30">
+                    <input type="file" id="imageUpload" accept="image/*" class="hidden">
+                    <div id="uploadPrompt">
+                        <svg class="w-16 h-16 mx-auto text-caramel-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <p class="text-gray-300 text-lg mb-2">Drag and drop an image here</p>
+                        <p class="text-gray-500 text-sm">or click to browse</p>
+                        <p class="text-gray-500 text-xs mt-2">Supports: JPG, PNG, JPEG</p>
+                    </div>
+                    <div id="imagePreview" class="hidden">
+                        <img id="previewImg" class="max-h-64 mx-auto rounded-lg mb-4" alt="Preview">
+                        <p id="fileName" class="text-gray-300 text-sm"></p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="analyzeBtn" class="btn-primary w-full py-4 text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                Analyze Image
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="glass-card p-8 rounded-2xl max-w-3xl mx-auto mt-8 hidden">
+            <h2 class="text-2xl font-bold text-white mb-6">Analysis Results</h2>
+            
+            <div id="resultContent">
+                <!-- Results will be inserted here -->
+            </div>
+            
+            <button id="resetBtn" class="btn-secondary w-full py-3 mt-6">
+                Upload Another Image
+            </button>
+        </div>
+
+        <!-- Model Info -->
+        {% if metadata %}
+        <div class="glass-card p-6 rounded-2xl max-w-3xl mx-auto mt-8">
+            <h3 class="text-lg font-semibold text-caramel-400 mb-4">Model Information</h3>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                    <p class="text-gray-500">Model Type</p>
+                    <p class="text-gray-200">{{ metadata.model_type }}</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Validation Accuracy</p>
+                    <p class="text-gray-200">{{ "%.2f"|format(metadata.validation_accuracy * 100) }}%</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Image Size</p>
+                    <p class="text-gray-200">{{ metadata.image_size[0] }}x{{ metadata.image_size[1] }}</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Classes</p>
+                    <p class="text-gray-200">{{ metadata.classes|join(', ') }}</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const imageUpload = document.getElementById('imageUpload');
+const uploadPrompt = document.getElementById('uploadPrompt');
+const imagePreview = document.getElementById('imagePreview');
+const previewImg = document.getElementById('previewImg');
+const fileName = document.getElementById('fileName');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const resultsSection = document.getElementById('resultsSection');
+const resultContent = document.getElementById('resultContent');
+const resetBtn = document.getElementById('resetBtn');
+
+let selectedFile = null;
+
+// Click to upload
+dropZone.addEventListener('click', () => imageUpload.click());
+
+// Drag and drop
+dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('border-caramel-400', 'bg-gray-800/50');
+});
+
+dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('border-caramel-400', 'bg-gray-800/50');
+});
+
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('border-caramel-400', 'bg-gray-800/50');
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        handleFile(files[0]);
+    }
+});
+
+// File selection
+imageUpload.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        handleFile(e.target.files[0]);
+    }
+});
+
+function handleFile(file) {
+    if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+    }
+    
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        fileName.textContent = file.name;
+        uploadPrompt.classList.add('hidden');
+        imagePreview.classList.remove('hidden');
+        analyzeBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+}
+
+// Analyze image
+analyzeBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = 'Analyzing...';
+    
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+    
+    try {
+        const response = await fetch('/predict-image', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            displayResults(data);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error analyzing image: ' + error.message);
+    }
+    
+    analyzeBtn.disabled = false;
+    analyzeBtn.textContent = 'Analyze Image';
+});
+
+function displayResults(data) {
+    const isPositive = data.result === 'positive';
+    const colorClass = isPositive ? 'text-red-400' : 'text-green-400';
+    const bgColor = isPositive ? 'bg-red-500/10 border-red-500/30' : 'bg-green-500/10 border-green-500/30';
+    
+    resultContent.innerHTML = `
+        <div class="${bgColor} border rounded-xl p-6 mb-6">
+            <div class="flex items-center justify-center mb-4">
+                <div class="w-20 h-20 rounded-full ${isPositive ? 'bg-red-500/20' : 'bg-green-500/20'} flex items-center justify-center">
+                    <svg class="w-10 h-10 ${colorClass}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        ${isPositive 
+                            ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>'
+                            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>'
+                        }
+                    </svg>
+                </div>
+            </div>
+            <h3 class="text-3xl font-bold text-center ${colorClass} mb-2">${data.label}</h3>
+            <p class="text-gray-400 text-center text-lg">Confidence: <span class="text-white font-semibold">${data.confidence}%</span></p>
+        </div>
+        
+        <div class="bg-gray-800/50 rounded-lg p-4">
+            <h4 class="text-caramel-400 font-semibold mb-2">Analysis Details</h4>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                    <p class="text-gray-500">Prediction Result</p>
+                    <p class="text-gray-200 capitalize">${data.result}</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Confidence Score</p>
+                    <p class="text-gray-200">${data.raw_confidence}</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-caramel-500/10 border border-caramel-500/30 rounded-lg p-4 mt-4">
+            <p class="text-gray-300 text-sm">
+                <strong class="text-caramel-400">Important:</strong> This AI analysis is for informational purposes only and should not be used as a substitute for professional medical diagnosis. Always consult a qualified healthcare provider for medical advice.
+            </p>
+        </div>
+    `;
+    
+    resultsSection.classList.remove('hidden');
+    resultsSection.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Reset
+resetBtn.addEventListener('click', () => {
+    selectedFile = null;
+    imageUpload.value = '';
+    uploadPrompt.classList.remove('hidden');
+    imagePreview.classList.add('hidden');
+    analyzeBtn.disabled = true;
+    resultsSection.classList.add('hidden');
+});
+</script>
+{% endblock %}

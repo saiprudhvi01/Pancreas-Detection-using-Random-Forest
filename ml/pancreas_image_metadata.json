@@ -1,0 +1,21 @@
+{
+  "model_type": "CNN for Pancreas Image Detection",
+  "library": "TensorFlow/Keras",
+  "tensorflow_version": "2.15.0",
+  "image_size": [
+    128,
+    128
+  ],
+  "batch_size": 32,
+  "epochs_trained": 9,
+  "classes": [
+    "negative",
+    "positive"
+  ],
+  "training_accuracy": 0.9291959404945374,
+  "validation_accuracy": 0.9375,
+  "training_loss": 0.17097510397434235,
+  "validation_loss": 0.15661591291427612,
+  "training_date": "2026-12-03T18:55:39.852257",
+  "model_path": "pancreas_image_model.keras"
+}
